@@ -1,88 +1,38 @@
-(function () {
-  'use strict';
-  document.documentElement.classList.add('js');
-
-  var nav = document.getElementById('nav');
-  var toggle = document.getElementById('navToggle');
-  var links = document.getElementById('navLinks');
-  var toastEl = document.getElementById('toast');
-  var toastTimer;
-
-  function toast(msg) {
-    toastEl.textContent = msg;
-    toastEl.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 3200);
-  }
-
-  // Menu mobile
-  function setMenu(open) {
-    links.classList.toggle('open', open);
-    toggle.setAttribute('aria-expanded', String(open));
-  }
-  toggle.addEventListener('click', function () { setMenu(!links.classList.contains('open')); });
-  links.addEventListener('click', function (e) { if (e.target.tagName === 'A') setMenu(false); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
-
-  // Bayangan tipis navbar saat scroll
-  function onScroll() { nav.classList.toggle('scrolled', window.scrollY > 8); }
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
-
-  // Menu aktif sesuai section
-  var sections = document.querySelectorAll('main section[id]');
-  var navAnchors = links.querySelectorAll('a');
-  if ('IntersectionObserver' in window) {
-    var spy = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (en.isIntersecting) {
-          navAnchors.forEach(function (a) {
-            a.classList.toggle('active', a.getAttribute('href') === '#' + en.target.id);
-          });
-        }
-      });
-    }, { rootMargin: '-45% 0px -50% 0px' });
-    sections.forEach(function (s) { spy.observe(s); });
-
-    // Animasi muncul halus
-    var reveal = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (en.isIntersecting) { en.target.classList.add('in'); reveal.unobserve(en.target); }
-      });
-    }, { threshold: 0.08 });
-    document.querySelectorAll('.reveal').forEach(function (el) { reveal.observe(el); });
-  } else {
-    document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
-  }
-
-  // Sertifikat: jika berkas gambar belum ada, tandai dan nonaktifkan tombol
-  document.querySelectorAll('.cert').forEach(function (card) {
-    var img = card.querySelector('img');
-    var btn = card.querySelector('a.btn');
-    function markMissing() {
-      card.querySelector('.thumb').classList.add('missing');
-      img.style.visibility = 'hidden';
-      btn.classList.add('disabled');
-      btn.setAttribute('aria-disabled', 'true');
-      btn.removeAttribute('href');
-    }
-    if (img.complete && img.naturalWidth === 0) markMissing();
-    else img.addEventListener('error', markMissing);
-  });
-
-  // Download CV: beri tahu jika berkas belum ada (saat dijalankan lewat server/Live Server)
-  var cvBtn = document.getElementById('cvBtn');
-  if (cvBtn && location.protocol.indexOf('http') === 0) {
-    cvBtn.addEventListener('click', function (e) {
-      e.preventDefault();
-      var url = cvBtn.getAttribute('href');
-      fetch(url, { method: 'HEAD' }).then(function (r) {
-        if (!r.ok) throw new Error('missing');
-        var a = document.createElement('a');
-        a.href = url; a.download = ''; document.body.appendChild(a); a.click(); a.remove();
-      }).catch(function () {
-        toast('File CV belum ditambahkan ke folder cv/.');
-      });
-    });
-  }
-})();
+const GOATCOUNTER_CODE = ''; // isi kode situs GoatCounter Anda, mis. 'shandyvf'
+const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
+$('#year').textContent = new Date().getFullYear();
+const io = new IntersectionObserver(es => es.filter(e => e.isIntersecting).forEach((e, i) => {
+  e.target.style.transitionDelay = i * 90 + 'ms'; e.target.classList.add('in'); io.unobserve(e.target);
+}), { threshold: .1 });
+$$('.rise,.clip').forEach(el => io.observe(el));
+const spy = new IntersectionObserver(es => es.forEach(e => e.isIntersecting &&
+  $$('#links a').forEach(a => a.classList.toggle('on', a.hash === '#' + e.target.id))), { rootMargin: '-45% 0px -50%' });
+$$('main section').forEach(s => spy.observe(s));
+const menu = $('#menu'), links = $('#links');
+const setMenu = o => { links.classList.toggle('open', o); menu.setAttribute('aria-expanded', o); };
+menu.onclick = () => setMenu(!links.classList.contains('open'));
+links.onclick = () => setMenu(false);
+const box = $('#box');
+$$('.certs button').forEach(b => b.onclick = () => {
+  const i = b.querySelector('img'), big = box.querySelector('img');
+  big.src = i.src; big.alt = i.alt; box.showModal();
+});
+box.onclick = e => e.target === box && box.close();
+if (GOATCOUNTER_CODE) {
+  const base = `https://${GOATCOUNTER_CODE}.goatcounter.com`;
+  const s = document.createElement('script');
+  s.async = true; s.src = 'https://gc.zgo.at/count.js'; s.dataset.goatcounter = base + '/count';
+  document.body.append(s);
+  fetch(base + '/counter/TOTAL.json').then(r => r.ok ? r.json() : Promise.reject())
+    .then(d => { $('#visits').textContent = `Visits: ${d.count}`; $('#visits').hidden = false; }).catch(() => {});
+}
+// Pengunjung bulan berjalan: hitungan dimulai dari tanggal 1, jadi otomatis "reset" tiap bulan
+if (GOATCOUNTER_CODE) {
+  const now = new Date();
+  const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  const label = now.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+  fetch(`https://${GOATCOUNTER_CODE}.goatcounter.com/counter/TOTAL.json?start=${start}`)
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(d => { $('#month').textContent = `Visitors in ${label}: ${d.count}`; })
+    .catch(() => {});
+}
